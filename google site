@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DocDrop — Upload Anything</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --surface: #161616;
+      --border: #2a2a2a;
+      --accent: #c8f23a;
+      --accent2: #ff5c5c;
+      --text: #f0f0f0;
+      --muted: #666;
+      --radius: 12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 80px;
+    }
+
+    /* Background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(200,242,58,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(200,242,58,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 60px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .logo {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+    .logo span { color: var(--accent); }
+
+    .badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 4px 10px;
+      border-radius: 20px;
+      letter-spacing: 1px;
+    }
+
+    main {
+      width: 100%;
+      max-width: 780px;
+      position: relative;
+      z-index: 1;
+    }
+
+    h1 {
+      font-size: clamp(32px, 6vw, 58px);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -2px;
+      margin-bottom: 14px;
+    }
+    h1 em {
+      color: var(--accent);
+      font-style: normal;
+    }
+
+    .subtitle {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 48px;
+      letter-spacing: 0.5px;
+    }
+
+    /* Drop Zone */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 60px 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: #1a1f0d;
+    }
+
+    .drop-zone.dragover::after {
+      content: 'Drop it!';
+      position: absolute;
+      inset: 0;
+      background: rgba(200,242,58,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: -1px;
+    }
+
+    .drop-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      display: block;
+    }
+
+    .drop-label {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      letter-spacing: -0.5px;
+    }
+
+    .drop-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .browse-btn {
+      display: inline-block;
+      background: var(--accent);
+      color: #0d0d0d;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 10px 28px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: none;
+      letter-spacing: 0.3px;
+      transition: opacity 0.15s;
+    }
+    .browse-btn:hover { opacity: 0.85; }
+
+    #file-input { display: none; }
+
+    /* Supported types */
+    .types {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 32px;
+      justify-content: center;
+    }
+    .type-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      background: #1e1e1e;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+
+    /* File List */
+    .file-list-wrap {
+      margin-top: 40px;
+    }
+
+    .file-list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .clear-btn {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--accent2);
+      background: none;
+      border: 1px solid var(--accent2);
+      padding: 4px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .clear-btn:hover { background: rgba(255,92,92,0.1); }
+
+    .file-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .file-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      animation: slideIn 0.25s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .file-icon {
+      width: 40px; height: 40px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .file-info { flex: 1; overflow: hidden; }
+    .file-name {
+      font-weight: 700;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .file-meta {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .file-status {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+    }
+
+    .status-done .status-dot { background: var(--accent); }
+    .status-done { color: var(--accent); }
+
+    .remove-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+      padding: 4px;
+      transition: color 0.15s;
+      flex-shrink: 0;
+    }
+    .remove-btn:hover { color: var(--accent2); }
+
+    /* Preview area */
+    .preview-wrap {
+      margin-top: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .preview-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-family: 'Space Mono', monospace;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .preview-content {
+      padding: 20px;
+      min-height: 120px;
+      max-height: 320px;
+      overflow: auto;
+    }
+
+    .preview-content img {
+      max-width: 100%;
+      max-height: 280px;
+      border-radius: 6px;
+      object-fit: contain;
+    }
+
+    .preview-content pre {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: #ccc;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.6;
+    }
+
+    .preview-placeholder {
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 80px;
+    }
+
+    /* Upload all button */
+    .upload-bar {
+      margin-top: 28px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .upload-all-btn {
+      background: var(--accent);
+      color: #0d0d0d;
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 15px;
+      padding: 13px 36px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      letter-spacing: -0.3px;
+    }
+    .upload-all-btn:hover { opacity: 0.85; }
+
+    .count-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--accent);
+      color: #0d0d0d;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 12px 28px;
+      border-radius: 30px;
+      transition: transform 0.3s cubic-bezier(.34,1.56,.64,1);
+      z-index: 999;
+      pointer-events: none;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Doc<span>Drop</span></div>
+  <div class="badge">ANY FORMAT</div>
+</header>
+
+<main>
+  <h1>Upload <em>anything.</em><br>No limits.</h1>
+  <p class="subtitle">// images · documents · text files · pdfs · and more</p>
+
+  <div class="drop-zone" id="drop-zone">
+    <span class="drop-icon">📂</span>
+    <div class="drop-label">Drag & drop your files here</div>
+    <div class="drop-sub">or click to browse from your computer</div>
+    <button class="browse-btn" onclick="document.getElementById('file-input').click()">Browse Files</button>
+    <input type="file" id="file-input" multiple accept="*/*" />
+    <div class="types">
+      <span class="type-tag">JPG / PNG</span>
+      <span class="type-tag">PDF</span>
+      <span class="type-tag">TXT</span>
+      <span class="type-tag">DOCX</span>
+      <span class="type-tag">CSV</span>
+      <span class="type-tag">JSON</span>
+      <span class="type-tag">MP4</span>
+      <span class="type-tag">ZIP</span>
+      <span class="type-tag">+ anything</span>
+    </div>
+  </div>
+
+  <div class="file-list-wrap" id="file-list-wrap" style="display:none">
+    <div class="file-list-header">
+      <div class="section-title">Uploaded Files</div>
+      <button class="clear-btn" onclick="clearAll()">Clear All</button>
+    </div>
+    <div class="file-list" id="file-list"></div>
+
+    <div class="preview-wrap" id="preview-wrap" style="display:none">
+      <div class="preview-header">
+        <span id="preview-filename">Preview</span>
+        <span id="preview-type">—</span>
+      </div>
+      <div class="preview-content" id="preview-content">
+        <div class="preview-placeholder">Click a file to preview</div>
+      </div>
+    </div>
+
+    <div class="upload-bar">
+      <button class="upload-all-btn" onclick="simulateUpload()">⬆ Upload All</button>
+      <span class="count-label" id="count-label"></span>
+    </div>
+  </div>
+</main>
+
+<div id="toast">✓ Files uploaded successfully!</div>
+
+<script>
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+  const fileList = document.getElementById('file-list');
+  const fileListWrap = document.getElementById('file-list-wrap');
+  const countLabel = document.getElementById('count-label');
+  const previewWrap = document.getElementById('preview-wrap');
+
+  let files = [];
+
+  // File type → emoji + color
+  function getFileIcon(type, name) {
+    const ext = name.split('.').pop().toLowerCase();
+    if (type.startsWith('image/')) return { icon: '🖼️', bg: '#1a2a1a' };
+    if (type === 'application/pdf' || ext === 'pdf') return { icon: '📄', bg: '#2a1a1a' };
+    if (type.includes('word') || ext === 'docx' || ext === 'doc') return { icon: '📝', bg: '#1a1a2a' };
+    if (ext === 'txt' || type === 'text/plain') return { icon: '📃', bg: '#1a1a1a' };
+    if (ext === 'csv') return { icon: '📊', bg: '#1a2a2a' };
+    if (ext === 'json') return { icon: '⚙️', bg: '#1f1a10' };
+    if (type.startsWith('video/')) return { icon: '🎬', bg: '#2a1a2a' };
+    if (type.startsWith('audio/')) return { icon: '🎵', bg: '#1a2a2a' };
+    if (ext === 'zip' || ext === 'rar') return { icon: '🗜️', bg: '#2a2a1a' };
+    return { icon: '📁', bg: '#1e1e1e' };
+  }
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function addFiles(newFiles) {
+    for (const file of newFiles) {
+      if (files.find(f => f.name === file.name && f.size === file.size)) continue;
+      files.push(file);
+      renderFileItem(file, files.length - 1);
+    }
+    updateUI();
+  }
+
+  function renderFileItem(file, index) {
+    const { icon, bg } = getFileIcon(file.type, file.name);
+    const item = document.createElement('div');
+    item.className = 'file-item';
+    item.id = `file-item-${index}`;
+    item.innerHTML = `
+      <div class="file-icon" style="background:${bg}">${icon}</div>
+      <div class="file-info">
+        <div class="file-name">${file.name}</div>
+        <div class="file-meta">${formatSize(file.size)} · ${file.type || 'unknown type'}</div>
+      </div>
+      <div class="file-status status-done">
+        <div class="status-dot"></div> Ready
+      </div>
+      <button class="remove-btn" onclick="removeFile(${index})" title="Remove">✕</button>
+    `;
+    item.querySelector('.file-info').addEventListener('click', () => previewFile(file));
+    fileList.appendChild(item);
+  }
+
+  function previewFile(file) {
+    previewWrap.style.display = 'block';
+    document.getElementById('preview-filename').textContent = file.name;
+    document.getElementById('preview-type').textContent = file.type || 'unknown';
+    const content = document.getElementById('preview-content');
+
+    if (file.type.startsWith('image/')) {
+      const url = URL.createObjectURL(file);
+      content.innerHTML = `<img src="${url}" alt="${file.name}" />`;
+    } else if (file.type === 'text/plain' || file.name.endsWith('.txt') ||
+               file.name.endsWith('.json') || file.name.endsWith('.csv') ||
+               file.name.endsWith('.js') || file.name.endsWith('.html') ||
+               file.name.endsWith('.css') || file.name.endsWith('.md')) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        content.innerHTML = `<pre>${escapeHtml(e.target.result.slice(0, 3000))}${e.target.result.length > 3000 ? '\n\n... (truncated)' : ''}</pre>`;
+      };
+      reader.readAsText(file);
+    } else {
+      content.innerHTML = `<div class="preview-placeholder">No preview available for this file type.</div>`;
+    }
+  }
+
+  function escapeHtml(text) {
+    return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function removeFile(index) {
+    files.splice(index, 1);
+    fileList.innerHTML = '';
+    files.forEach((f, i) => renderFileItem(f, i));
+    updateUI();
+    previewWrap.style.display = 'none';
+  }
+
+  function clearAll() {
+    files = [];
+    fileList.innerHTML = '';
+    updateUI();
+    previewWrap.style.display = 'none';
+  }
+
+  function updateUI() {
+    if (files.length === 0) {
+      fileListWrap.style.display = 'none';
+    } else {
+      fileListWrap.style.display = 'block';
+      countLabel.textContent = `${files.length} file${files.length > 1 ? 's' : ''} selected`;
+    }
+  }
+
+  function simulateUpload() {
+    if (files.length === 0) return;
+    const toast = document.getElementById('toast');
+    toast.textContent = `✓ ${files.length} file${files.length > 1 ? 's' : ''} uploaded!`;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  // Drag & Drop
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    addFiles(Array.from(e.dataTransfer.files));
+  });
+  dropZone.addEventListener('click', e => {
+    if (e.target.classList.contains('browse-btn') || e.target === fileInput) return;
+    fileInput.click();
+  });
+  fileInput.addEventListener('change', () => addFiles(Array.from(fileInput.files)));
+</script>
+</body>
+</html>
